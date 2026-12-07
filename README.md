@@ -7,6 +7,7 @@
 **中文** | [English](#english)
 
 给塞满的 Windows 系统盘腾空间：**定位 → 判断 → 清理 → 搬迁**，全程不动你的个人文件。
+侧栏面板负责把这条链路摆出来，Agent 工具负责让模型也能走同一条路（同一套实现）。
 
 Windows · Node >= 22 · DSH >= 0.2.1-rc.5 · MIT
 
@@ -73,6 +74,62 @@ Windows 上 DSH 的 `pwsh` / `bash` 跑在沙箱里，**任何子进程都会以
 | `disk_migrate` | 把目录搬到另一个卷并在原地留目录联接（junction），程序无需改动。**默认 dry-run**；先复制、校验体积、再删源 |
 | `local_apps_list` | 读注册表 Uninstall 项，列出已装软件、版本、发布者、安装路径与占用 |
 | `local_apps_run` | 用绝对路径启动任意本地程序并回收退出码 / stdout / stderr / 耗时 |
+
+---
+
+## 侧栏面板（v0.3.0 新增）
+
+左边栏多一个「磁盘清理」图标，点开是一页面板，把上面四个工具串成一条能看懂的路。
+工具仍然在，模型照样可以调；面板只是给不想写参数的人一条路径。
+
+### 清理
+
+1. 点「扫描 C 盘」→ WizTree 出占用地图（最大目录 + 分级后的缓存项）
+2. 每项都带一个风险徽标和一句话理由，**默认只勾「可清理」的项**
+3. 点「清理选中项」→ 确认框写明项数与预计释放 → 确认后执行
+
+风险分三级，规则写在 `lib/classify.js` 里，是可读的数据而不是散落的 if：
+
+| 级别 | 含义 | 覆盖 |
+| --- | --- | --- |
+| 可清理 | 删了系统照常跑 | 用户/系统临时文件、错误报告、CBS 日志、浏览器缓存 |
+| 谨慎 | 有代价，自己权衡 | 回收站（不可恢复）、更新缓存（要重新下载）、Package Cache、Prefetch、DISM 组件清理 |
+| 不要删 | 面板里不可勾选 | `C:\Windows\Installer`（卸载与修复库）、`WinSxS`、`assembly`（GAC） |
+
+> 扫描结果里 `C:\Windows\Installer` 经常是几 GB，某清理工具会把它列进"可清理"。
+> 那是 MSI/MSP 的卸载与修复库：删掉以后程序卸不掉、修不了，累积更新也可能装不上。面板把它标成「不要删」。
+
+### 迁移
+
+- 列出可搬的目录（NuGet / pip / npm / pnpm / Gradle / Maven / Cargo / conda / Playwright / WinGet 包缓存）及其实测体积
+- 选目标盘 → 「预览」跑一次 dry-run（只报体积，不动手）→ 「搬移」二次确认后执行
+- 执行顺序固定为：`robocopy` 复制 → 校验体积 ≥ 98% → 删源 → 原地建 junction；任何一步失败都保留源目录
+- 面板同时给出**被否决的候选**及原因（`.docker`、`.dsh`、`.codex`、Roaming），这些是最容易被误搬的
+- 底部列出 C 盘已装软件：程序本体不能这样搬，注册表卸载项与 App Paths 记着原路径，只能卸载重装
+
+### 定时
+
+- 默认关闭；开启后宿主按 6 / 12 / 24 / 72 / 168 小时自动扫一遍，结果进「最近记录」
+- 「顺带清理安全项」默认关闭。打开也**只清风险等级为「可清理」的项**；回收站、更新缓存、DISM 永远不会自动执行
+- 配置存在 `~/.dsh/disk-cleaner/schedule.json`，重启后保留
+
+### 面板 API
+
+面板走 `POST /dsh-disk-cleaner/api/<method>`，与工具共用同一套实现（只有一份删除代码）：
+
+| method | 作用 |
+| --- | --- |
+| `state` | 各卷容量、WizTree 路径、定时配置、历史记录、清理目录（含风险分级） |
+| `scan` | `{target,depth,top}` → 扫描结果 + 分级后的 junk |
+| `cleanup` | `{items,dryRun,confirm}`，缺 `confirm` 拒绝执行 |
+| `migrate` | `{source,target,dryRun,confirm}` |
+| `apps` / `candidates` | 已装软件 / 迁移候选及其体积 |
+| `schedule` | `{enabled,everyHours,autoClean,target}` |
+
+只接受回环 Host 的请求（有 `connection` 服务时走宿主自己的信任围栏）。
+
+> 面板是浏览器端模块，装好后需要**重启 DSH**（不是刷新页面）才会出现在左边栏。
+> 只想用工具的话，不重启也能用。
 
 ---
 

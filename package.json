@@ -1,11 +1,12 @@
 {
   "name": "dsh-disk-cleaner",
-  "version": "0.2.1",
-  "description": "DeepSeek Harness plugin that frees space on a full Windows drive: scan with WizTree, delete regenerable junk, move folders to another volume behind a junction. Dry-run by default.",
+  "version": "0.3.0",
+  "description": "DeepSeek Harness plugin that frees space on a full Windows drive: a sidebar panel plus agent tools to scan with WizTree, grade what is safe to delete, clean the ticked items, move folders to another volume behind a junction, and scan on a schedule. Dry-run by default.",
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./lib/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -16,6 +17,9 @@
     "LICENSE",
     "examples"
   ],
+  "scripts": {
+    "test": "node test/smoke.mjs"
+  },
   "license": "MIT",
   "keywords": [
     "deepseek-harness",
@@ -26,25 +30,32 @@
     "wiztree",
     "c-drive",
     "junction",
+    "panel",
+    "schedule",
     "windows"
   ],
   "engines": {
     "node": ">=22.0.0"
   },
   "dsh": {
+    "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
     }
   },
   "dshhub": {
     "schemaVersion": 1,
     "displayName": "Disk Cleaner 磁盘清理",
-    "summary": "给塞满的 Windows 系统盘腾空间：WizTree 扫描定位、白名单清理可再生垃圾、把大目录搬到其他盘并留联接，默认 dry-run。",
+    "summary": "给塞满的 Windows 系统盘腾空间：侧栏面板扫描、按风险分级勾选清理、把大目录搬到其他盘并留联接、可定时扫描，默认 dry-run。",
     "categories": [
       "系统"
     ],
     "surfaces": [
-      "host"
+      "host",
+      "web"
     ],
     "compatibility": {
       "dsh": ">=0.2.1-rc.5",
